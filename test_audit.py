@@ -29,4 +29,13 @@ class Tests(unittest.TestCase):
         with patch.dict("os.environ",{"DEEPSEEK_API_KEY":"fixture"}), patch("urllib.request.urlopen") as mock:
             mock.return_value.__enter__.return_value=MagicMock(read=lambda:json.dumps(data))
             self.assertEqual(audit(self.req,"Title")["dictamen"],"BLOQUEADO")
+    def test_truncation_diagnostics(self):
+        data={"model":"deepseek-v4-pro","id":"fixture","usage":{"completion_tokens":16384},"choices":[{"finish_reason":"length","message":{"content":"not complete"}}]}
+        with patch.dict("os.environ",{"DEEPSEEK_API_KEY":"fixture"}), patch("urllib.request.urlopen") as mock:
+            mock.return_value.__enter__.return_value=MagicMock(read=lambda:json.dumps(data))
+            with self.assertRaisesRegex(RuntimeError,"reason=length; completion_tokens=16384"):
+                audit(self.req,"Title")
+            payload=json.loads(mock.call_args.args[0].data)
+            self.assertEqual(payload["max_tokens"],16384)
+            self.assertEqual(payload["reasoning_effort"],"max")
 if __name__=="__main__": unittest.main()
